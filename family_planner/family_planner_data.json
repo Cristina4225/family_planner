@@ -1,0 +1,22 @@
+[
+    {
+        "nombre": "Pablo",
+        "edad": "13",
+        "curso": "2 3ra",
+        "actividades": []
+    },
+    {
+        "nombre": "Juana",
+        "edad": "17",
+        "curso": "6 1ra",
+        "actividades": []
+    },
+    {
+        "nombre": "Máximo",
+        "edad": "8",
+        "curso": "3 B",
+        "actividades": []
+    }
+    
+    
+]
