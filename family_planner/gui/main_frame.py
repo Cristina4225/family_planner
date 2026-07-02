@@ -17,18 +17,14 @@ from models import Hijo, Actividad
 
 class MainFrame(wx.Frame):
     def __init__(self, parent=None):
-        super().__init__(None, title="Family Planner - Menú Principal", size=(600, 500))
+        super().__init__(None, title="Family Planner - Menú Principal", size=(700, 600))
         self.Center()
-
+#Carga inicial de datos persistidos
 #Evita que de error si todavia no hay hijos cargados
         self.hijos_lista = data_manager.cargar_datos() or []
 
 #Evita el error si todavia no hay actividades cargadas
         self.actividades_lista = []
-
-
-#Barra de tareas
-#Menú superior
 
         self.menu_bar = wx.MenuBar()
 #Menú archivo
@@ -124,7 +120,7 @@ class MainFrame(wx.Frame):
 
         self.combo_dia = wx.ComboBox(
             self.tab_actividades,
-            choices=["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "S+abado", "Domingo"],
+            choices=["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"],
             style=wx.CB_READONLY
         )
         self.combo_dia.SetSelection(0)
@@ -181,33 +177,17 @@ class MainFrame(wx.Frame):
         sizer_tab1.Add(sizer_botones_final, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
         self.tab_actividades.SetSizer(sizer_tab1)
 
-#Materiales escolares
-        self.tab_materiales = wx.Panel(self.notebook)
-        sizer_tab2 = wx.BoxSizer(wx.VERTICAL)
-
-        sb_materiales = wx.StaticBox(self.tab_materiales, label="Notas de Materiales a llevar al colegio")
-        mat_inner_sizer = wx.StaticBoxSizer(sb_materiales, wx.VERTICAL)
-
-        self.txt_materiales = wx.TextCtrl(self.tab_materiales, style=wx.TE_MULTILINE)
-        self.txt_materiales.SetHint("Escribí aca los materiales (Ejemplo: Cartulina celeste para el martes...)")
-
-        btn_guardar_mat = wx.Button(self.tab_materiales, label="Guardar Recordatorio de Materiales")
-        btn_guardar_mat.Bind(wx.EVT_BUTTON, self.on_guardar_materiales)
-
-        mat_inner_sizer.Add(self.txt_materiales, 1, wx.EXPAND | wx.ALL, 5)
-        mat_inner_sizer.Add(btn_guardar_mat, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
-        sizer_tab2.Add(mat_inner_sizer, 1, wx.EXPAND | wx.ALL, 5)
-
-        self.tab_materiales.SetSizer(sizer_tab2)
 
 #Agrega pestañas al Notebook
         self.notebook.AddPage(self.tab_actividades, "Calendario Semanal")
-        self.notebook.AddPage(self.tab_materiales, "Materiales Escolares")
+        
 
         sizer_principal.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
         panel_base.SetSizer(sizer_principal)
 
         self.actualizar_combo_hijos()
+
+        
 
     def on_mostrar_acerca_de(self, event):
         wx.MessageBox(
@@ -274,23 +254,35 @@ class MainFrame(wx.Frame):
 
             return
         
-
-#Añadir también al array de actividades del programa en memoria para que funcione el filtrado
-
-        nueva_act = Actividad()
+        
+        try:
+        
+            nueva_act = Actividad(descripcion, dia_sel, horario)
+#Nos aseguramos de  inicializar las propiedades de forma segura
+            nueva_act.descripcion = descripcion
+            nueva_act.dia = dia_sel
+            nueva_act.horario = horario
+        except TypeError:
+               nueva_act = Actividad()
+               nueva_act.descripcion = descripcion
+               nueva_act.dia = dia_sel
+               nueva_act.horario = horario
+               
+#Vinculamos el hijo y la categoria
         nueva_act.hijo = hijo_sel
         nueva_act.categoria = categoria
-        nueva_act.dia = dia_sel
-        nueva_act.descripcion = descripcion
-        nueva_act.horario = horario
+
+
+#Guardamos la actividad en la memoria global
         self.actividades_lista.append(nueva_act)
 
+#Forzamos a la pantallas a redibujar la tabla leyendo los datos
         self.actualizar_tabla_actividades()
 
-
-
+#Limpiamos los campos de texto para la siguiente carga
         self.txt_nom_act.Clear()
         self.txt_hora_act.Clear()
+
         wx.MessageBox("Actividad guardada correctamente", "Éxito", wx.OK | wx.ICON_INFORMATION)
 
 #Función para borrar la actividad seleccionada 
@@ -322,16 +314,29 @@ class MainFrame(wx.Frame):
         self.actualizar_tabla_actividades()
 
     def actualizar_tabla_actividades(self):
+#Limpiamos por completo la tabla visual
         self.lista_actividades.DeleteAllItems()
+
+#Obtenemos el elemento seleccionado en el combo desplegable
         hijo_actual = self.combo_hijos.GetStringSelection()
 
         if not hijo_actual:
             return
         
+#Recorremos la base de datos interna en memoria
         for act in self.actividades_lista:
-            if hasattr(act, 'hijo') and act.hijo == hijo_actual:
+
+#Obtenemos el nombre del hijo asociado de forma segura
+            act_hijo = getattr(act, 'hijo', None)
+
+            if act_hijo and act_hijo.strip() == hijo_actual.strip():
                 dia = getattr(act, 'dia', 'Lunes')
-                self.lista_actividades.Append([dia, act.hijo, act.categoria, act.descripcion, act.horario])
+                cat = getattr(act, 'categoria', 'General')
+                desc = getattr(act, 'descripcion', '')
+                hora = getattr(act, 'horario', '')
+
+#Insertamos la fila en la grilla visual de la pestaña
+                self.lista_actividades.Append([dia, act_hijo, cat, desc, hora])
 
     def on_imprimir_calendario(self,event):
 
@@ -380,7 +385,8 @@ class MainFrame(wx.Frame):
 
 
 #Traspasamos los items de la lista principal
-        count = self.lista_actividades.GetItemCount()
+        count = self.lista_actividades.GetItemCount()#Cuenta las actividades cargadas en la tabla principal
+
         for i in range(count):
             item_data = [
                 self.lista_actividades.GetItemText(i, 0),
@@ -397,27 +403,6 @@ class MainFrame(wx.Frame):
         ventana_calendario.Center()
         ventana_calendario.Show()
 
-
-    def on_guardar_materiales(self, event):
-        contenido = self.txt_materiales.GetValue()
-        try:
-            with open("materiales.txt", "w", enconding="utf-8") as f:
-                f.write(contenido)
-            wx.MessageBox("Recordatorio de materiales guardado correctamente", "Materiales Escolares", wx.OK | wx.ICON_INFORMATION)
-        except Exception as e:
-            wx.MessageBox(f"Error al guardar los materiales: {str(e)}", "Error", wx.OK | wx.ICON_ERROR)
-
-
-    def cargar_materiales_guardados(self):
-        if os.path.exists("materiales.txt"):
-            try:
-               with open("materiales.txt", "r", enconding= "utf-8") as f :
-                   contenido = f.read()
-               self.txt_materiales.SetValue(contenido)
-               
-            except Exception:
-               pass
-           
 
     def actualizar_combo_hijos(self):
         if hasattr(self, 'combo_hijos'):
